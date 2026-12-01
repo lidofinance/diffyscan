@@ -3,8 +3,9 @@
 [Back to README](../README.md) · [CLI Reference](cli.md)
 
 `diffyscan <config> --json` writes one JSON object to stdout. The
-human-readable log goes to the file named in `log_file`, tracebacks go to
-stderr. `--json` implies `--yes`, so the run does not prompt.
+human-readable log goes to the file named in `log_file`, including handled-error
+tracebacks. Fatal-error tracebacks go to stderr. `--json` implies `--yes`, so the
+run does not prompt.
 
 A config with `source_comparison: false` combined with
 `--skip-binary-comparison` is an error: at least one comparison must be enabled.
@@ -16,7 +17,7 @@ diffyscan path/to/config.yaml --json -E -G
 ## Rules for parsers
 
 - Keys with a `null` or empty-list value are omitted. A missing key means
-  nothing to report. `summary` and `contracts` are present in every report.
+  nothing to report. `summary`, `contracts` and `configs` are present in every report.
 - Read `status` before the exit code. With
   `fail_on_bytecode_comparison_error: false` a contract skipped because of an
   error leaves the exit code at 0, while `status` becomes `error`.
@@ -30,11 +31,12 @@ diffyscan path/to/config.yaml --json -E -G
 | --- | --- | --- |
 | `status` | `"passed"`, `"failed"`, `"error"` | `passed`: exit code 0 and each contract verified. `failed`: an unallowed diff, or no contract was checked (empty configs, or `--contract` matched nothing). `error`: the run aborted or was interrupted, or at least one contract was skipped because of an error. |
 | `exit_code` | int | Process exit code, the same as without `--json`. |
-| `error` | string | Present when the run aborted, for example on a missing config or a bad token, or was interrupted with Ctrl+C. Format: `"<ExceptionType>: <message>"`. Contracts checked before the abort stay in `summary` and `contracts`. |
+| `error` | string | Present when the run aborted, for example on a missing config or a missing required token, or was interrupted with Ctrl+C. Format: `"<ExceptionType>: <message>"`. Contracts checked before the abort stay in `summary` and `contracts`. |
 | `duration_seconds` | float | Wall time of the run. |
 | `log_file` | string | Path to the human-readable log of this run. |
 | `summary` | object | Counters, described below. |
 | `contracts` | array | One entry per checked contract, described below. |
+| `configs` | array | One entry per loaded config, even if setup fails. See below. |
 
 ### `summary`
 
@@ -48,6 +50,17 @@ diffyscan path/to/config.yaml --json -E -G
 
 `source` or `bytecode` is absent when that comparison ran for no contract.
 `contract_errors` is absent when zero.
+
+## `configs[]`
+
+Each entry contains the config file path in `config` and any available chain IDs.
+Loaded configs remain listed if credential or RPC setup fails. Unloaded configs
+and configs not reached after an abort are absent. Unavailable chain IDs are omitted:
+
+| Key | Present when | Meaning |
+| --- | --- | --- |
+| `remote_chain_id` | bytecode comparison is enabled and the RPC answered `eth_chainId` | Chain ID returned by the RPC endpoint in `rpc_url_env_var`. Compare it with the config's target chain before using the report as deployment evidence. Comparison results are in `contracts[]`. |
+| `explorer_chain_id` | the config sets `explorer_chain_id` | Value of the config's `explorer_chain_id`. The Etherscan v2 API receives it as `chainid`; other explorers select the chain by hostname. |
 
 ## `contracts[]`
 
@@ -126,6 +139,13 @@ explorer side. `count: 0` marks the insertion point on the side without lines.
           "immutables": [{ "offset": 1234, "value": "0x00..01" }]
         }
       }
+    }
+  ],
+  "configs": [
+    {
+      "config": "configs/example/mainnet/config.yaml",
+      "remote_chain_id": 1,
+      "explorer_chain_id": 1
     }
   ]
 }

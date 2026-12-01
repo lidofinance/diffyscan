@@ -13,7 +13,7 @@ Read the supported-explorer section of [configuration](../../../docs/configurati
 
 1. Existing Etherscan-compatible API: use its supported endpoint configuration. Etherscan v2 uses `api.etherscan.io` plus `explorer_chain_id`.
 2. Existing Blockscout host match: config-only. Unrecognized domains fall through to Etherscan, which may return incomplete sources rather than an immediate error.
-3. New Blockscout host: use exact hostname equality for a single requested host. Add a separate exact-match branch if necessary; this does not require refactoring existing routes. Use a domain suffix only when subdomain support is part of the task, with a dot boundary. Test near-misses including `evil-<hostname>`; copying a permissive existing `endswith` pattern would silently broaden the new route.
+3. Blockscout host outside `blockscout.com`: config-only. Set `explorer_hostname: api.blockscout.com`, `explorer_chain_id`, and `explorer_token_env_var` with a Blockscout PRO API key. If the PRO API answers `Network not supported` or HTTP 402, add the domain of the chain's Blockscout instance to the Blockscout route instead, and test the host and a near-miss such as `evil<domain>`.
 4. Different response format: add an adapter and dispatch rule, with token behavior based on the API requirements.
 
 For config-only work use [new-config](../new-config/SKILL.md). Avoid adding a fetcher for a chain already served by an existing one.
@@ -24,7 +24,7 @@ Read [response mapping](references/response-mapping.md) when implementing a fetc
 
 Inspect `get_contract_from_explorer`, the selected fetcher and helpers in `diffyscan/utils/explorer.py`. Dispatch returns `(fetcher, requires_token)`; the caller chooses arguments from that flag. Runtime token loading happens before dispatch, even when an adapter does not send a token.
 
-Use `fetch` from `diffyscan/utils/http_client.py` to retain shared User-Agent and error handling. Normalize through existing helpers where applicable:
+Use `fetch` from `diffyscan/utils/http_client.py` for shared headers, per-host pacing, bounded transient GET retries and error handling. Validate response objects and consumed field types before indexing them; malformed or unverified responses must raise `ExplorerError`. Normalize through existing helpers where applicable:
 
 - `_build_source_files`: primary and additional sources;
 - `_build_solc_input`: sources and compiler settings;

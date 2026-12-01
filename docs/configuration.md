@@ -57,7 +57,7 @@ The same fields are accepted in JSON:
 | `github_repo` | Repository URL, pinned commit, and source root expected to match the deployment |
 | `dependencies` | Imported source trees pinned to their repositories and commits |
 | `source_comparison` | Enables source comparison; defaults to `true` |
-| `fail_on_bytecode_comparison_error` | Controls whether the outer per-contract handler re-raises caught errors; defaults to `true` |
+| `fail_on_bytecode_comparison_error` | Whether a contract that could not be checked fails the run with exit status 1; defaults to `true`. The run checks the other contracts either way |
 | `deployment_gas_limit` | Optional gas limit for constructor simulation |
 | `bytecode_comparison` | Manual constructor, library, caller, and source overrides |
 | `allowed_diffs` | Expected source or bytecode differences, scoped by contract |
@@ -81,32 +81,83 @@ does not use them during verification.
 
 `explorer_hostname` selects the explorer API by pattern:
 
-| Hostname | API | Token |
+| Hostname | API | Token sent by adapter |
 | --- | --- | --- |
 | Starts with `zksync` | zkSync contract verification API | Not used |
-| Ends with `mantle.xyz` | Mantle Etherscan-style API | Not used |
-| Ends with `lineascan.build` | Etherscan-style API | Not used |
-| Ends with `blockscout.com`, `mode.network`, `swellnetwork.io`, `lisk.com`, `inkonchain.com`, `routescan.io`, or `monadvision.com` | Blockscout API v2 | Not used |
+| `mantle.xyz` or its subdomain | Mantle Etherscan-style API | Not used |
+| `lineascan.build` or its subdomain | Etherscan-style API | Not used |
+| `blockscout.com`, `mode.network`, `swellnetwork.io`, `lisk.com`, `inkonchain.com`, `routescan.io`, `monadvision.com`, `xlayerscan.com`, or a subdomain of one | Blockscout API v2 | Not used |
+| `oklink.com` or its subdomain | OKLink contract verification info, chain by `explorer_chain_id` | Not used |
+| `sourcify.dev` or its subdomain | Sourcify API v2, chain by `explorer_chain_id` | Not used |
+| `api.blockscout.com` | Blockscout PRO API v2 | Required |
 | Anything else | Etherscan API | Required |
 
 The Etherscan path reads the token from the variable named by
 `explorer_token_env_var`. With `explorer_chain_id` set, requests go to the
 multi-chain `/v2/api` endpoint; without it, to the legacy `/api` endpoint.
 
+OKLink names a chain by its short name: `OKLINK_CHAIN_SHORT_NAMES` in
+[`diffyscan/utils/explorer.py`](../diffyscan/utils/explorer.py) maps
+`explorer_chain_id` to it. OKLink returns no constructor arguments, so the
+bytecode comparison reads them from the creation of the contract (see
+[Bytecode Comparison](bytecode-comparison.md)).
+
+Sourcify needs `explorer_chain_id`. Use it for a chain that Etherscan does not
+serve; the [Sourcify chain list](https://sourcify.dev/server/chains) names the
+chains. The adapter reads the standard JSON input of the verified contract with
+its settings. Sourcify gives the constructor arguments only when it matched the
+creation bytecode; without them the bytecode comparison reads them from the
+creation of the contract.
+
 The Token column describes what the request sends. Diffyscan resolves a token
 before selecting the explorer, so the variable named by
 `explorer_token_env_var` (or the `ETHERSCAN_EXPLORER_TOKEN` fallback) must
 hold a value even for explorers that do not use it.
 
-The Blockscout domains are matched literally. A Blockscout instance on any
+A domain matches itself and its subdomains, not a longer name such as
+`evilblockscout.com`. A Blockscout instance on any
 other domain falls into the Etherscan path instead of the Blockscout v2 path.
 Depending on the host and `explorer_chain_id`, the request may fail or an
 Etherscan-compatible endpoint may return only the primary source under the
 contract name while omitting additional sources. The latter case fails later
-with missing-GitHub-source or compilation errors. Extend
+with missing-GitHub-source or compilation errors. For such a chain, use
+`api.blockscout.com` with `explorer_chain_id`.
+
+A config with `explorer_hostname: api.blockscout.com` must set
+`explorer_chain_id` and `explorer_token_env_var`; Diffyscan does not send the
+Etherscan key to it. The PRO API does not serve each chain. On 2026-11-16 it
+answered `Network not supported` for X Layer (196), Monad (143) and Swell
+(1923), and HTTP 402 (paid plan) for Base (8453). For such a chain, extend
 `_get_explorer_fetcher` in
-[`diffyscan/utils/explorer.py`](../diffyscan/utils/explorer.py) to add a
-domain.
+[`diffyscan/utils/explorer.py`](../diffyscan/utils/explorer.py) with the
+domain of its Blockscout instance or with another adapter.
+
+## HTTP requests and explorer failures
+
+GET requests send a same-origin Referer without URL userinfo, paths or queries.
+Requests are paced independently per host, initially at three per second.
+HTTP 429, 502, 503 and 504 retry the current GET up to five times; HTTP 500
+also retries when the response identifies Blockscout with `bypass-429-option`.
+`Retry-After` accepts decimal integer seconds or an HTTP-date, interpreted in
+UTC. Blockscout's `x-ratelimit-reset` is milliseconds until reset and is used
+only on a 429 that carries that identifying header; GitHub's epoch reset is not read
+as a Blockscout cooldown. Without a valid cooldown, exponential backoff applies
+to this request only, up to 60 seconds per delay.
+
+The total pacing and retry wait budget is 300 seconds per GET. A cooldown above
+the budget fails explicitly; Diffyscan does not retry before the requested time.
+Retry warnings show the delay and attempt. This limits waits, not network request
+duration: the existing HTTP client has no explicit request timeout. RPC POST
+requests are not retried.
+
+Malformed Blockscout JSON or source fields raise `ExplorerError`, and an
+explorer that has no verified source for an address reports it as not verified.
+Diffyscan records the error for that contract, checks the other contracts and
+lists it under `CONTRACTS NOT CHECKED` in the final summary. By default the run
+then exits with status 1. With bytecode comparison enabled and
+`fail_on_bytecode_comparison_error: false`, it exits with status 0. Check the
+[JSON report](json-output.md)'s `status` and errors even when the exit code is
+zero.
 
 ## GitHub sources
 

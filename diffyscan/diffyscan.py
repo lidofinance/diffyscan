@@ -31,7 +31,6 @@ from .utils.custom_exceptions import (
     CalldataError,
     CompileError,
     DeploymentSimulationError,
-    ExceptionHandler,
 )
 from .utils.explorer import (
     compile_contract_from_explorer,
@@ -50,6 +49,7 @@ from .utils.logger import logger
 from .utils.node_handler import (
     get_bytecode_from_node,
     get_chain_id,
+    get_constructor_arguments_from_creation,
     simulate_deployment,
 )
 
@@ -237,6 +237,9 @@ def run_bytecode_diff(
         target_compiled_contract,
         config.get("bytecode_comparison"),
         explorer_constructor_arguments,
+        lambda: get_constructor_arguments_from_creation(
+            contract_address_from_config, contract_creation_code, remote_rpc_url
+        ),
     )
     deployment_call_data = _append_calldata(contract_creation_code, calldata)
     deployment_from = _get_deployment_from(
@@ -480,6 +483,14 @@ def _load_canonical_etherscan_token() -> str | None:
 def _load_explorer_token(config: dict) -> str:
     """Load explorer token from config env var name with legacy Etherscan fallback."""
     env_var = config.get("explorer_token_env_var")
+    if not env_var and config.get("explorer_hostname") == "api.blockscout.com":
+        # The PRO API puts the key in the URL; do not send the Etherscan key there.
+        error_msg = (
+            'Config with explorer_hostname "api.blockscout.com" needs '
+            '"explorer_token_env_var" with a Blockscout PRO API key.'
+        )
+        logger.error(error_msg)
+        raise ValueError(error_msg)
     if not env_var:
         logger.warn(
             'Config missing "explorer_token_env_var"; falling back to ETHERSCAN_EXPLORER_TOKEN'
@@ -517,11 +528,10 @@ def _load_explorer_token(config: dict) -> str:
 
 
 def _setup_binary_comparison(config: dict) -> str:
-    """Load RPC URL and configure exception handling for bytecode comparison."""
+    """Load RPC URL for bytecode comparison."""
     rpc_env_var = config.get("rpc_url_env_var", "REMOTE_RPC_URL")
     remote_rpc_url = load_env(rpc_env_var, masked=True, required=True)
     assert remote_rpc_url is not None  # guaranteed by required=True
-    ExceptionHandler.initialize(config.get("fail_on_bytecode_comparison_error", True))
     return remote_rpc_url
 
 
@@ -604,30 +614,11 @@ def process_config(
     skip_user_input: bool = False,
     contract_filter: list[str] | None = None,
 ):
-    ExceptionHandler.initialize(True)
-
     logger.info(f"Loading config {path}...")
     config: dict = load_config(path)  # type: ignore[assignment]
-    effective_allowed_diffs = build_effective_allowed_diffs(config)
-
-    enable_source_comparison = config.get("source_comparison", True)
-    if not enable_source_comparison and not enable_binary_comparison:
-        raise ValueError(
-            f"Both source and bytecode comparisons are disabled in {path}. "
-            "Enable source_comparison or remove --skip-binary-comparison."
-        )
-
-    explorer_token = _load_explorer_token(config)
-    github_api_token = load_env("GITHUB_API_TOKEN", masked=True, required=True)
-
-    remote_rpc_url = None
-    if enable_binary_comparison:
-        remote_rpc_url = _setup_binary_comparison(config)
-
-    if not enable_source_comparison:
-        logger.warn(
-            f'Source code comparison is disabled in {path}. To enable, set "source_comparison": true in the config'
-        )
+    fail_on_contract_errors = not enable_binary_comparison or config.get(
+        "fail_on_bytecode_comparison_error", True
+    )
 
     source_stats = []
     bytecode_stats = []
@@ -635,8 +626,33 @@ def process_config(
     matched_count = 0
     interrupted = False
     error: Exception | None = None
+    remote_chain_id: int | None = None
+    explorer_chain_id: int | None = None
 
     try:
+        # Keep the configured chain even when credentials or RPC setup fail.
+        explorer_chain_id = get_explorer_chain_id(config)
+        effective_allowed_diffs = build_effective_allowed_diffs(config)
+
+        enable_source_comparison = config.get("source_comparison", True)
+        if not enable_source_comparison and not enable_binary_comparison:
+            raise ValueError(
+                f"Both source and bytecode comparisons are disabled in {path}. "
+                "Enable source_comparison or remove --skip-binary-comparison."
+            )
+
+        explorer_token = _load_explorer_token(config)
+        github_api_token = load_env("GITHUB_API_TOKEN", masked=True, required=True)
+
+        remote_rpc_url = None
+        if enable_binary_comparison:
+            remote_rpc_url = _setup_binary_comparison(config)
+
+        if not enable_source_comparison:
+            logger.warn(
+                f'Source code comparison is disabled in {path}. To enable, set "source_comparison": true in the config'
+            )
+
         if enable_binary_comparison:
             assert remote_rpc_url is not None
             logger.info("Getting remote chain ID...")
@@ -652,7 +668,6 @@ def process_config(
         if explorer_hostname is None:
             logger.warn('Failed to find "explorer_hostname" in the config')
         assert explorer_hostname is not None, "explorer_hostname is required"
-        explorer_chain_id = get_explorer_chain_id(config)
 
         # Apply contract filter if specified
         filter_set = (
@@ -742,8 +757,12 @@ def process_config(
                                 )
                             )
             except BaseCustomException as custom_exc:
-                ExceptionHandler.raise_exception_or_log(custom_exc)
-                traceback.print_exc()
+                # A contract that cannot be checked must not hide the results of
+                # the others: record it and go on. main() decides the exit code.
+                logger.error(
+                    f"{contract_name} ({contract_address}) not checked", str(custom_exc)
+                )
+                logger.log(traceback.format_exc())
                 contract_errors.append(
                     {
                         "contract_address": contract_address,
@@ -763,6 +782,9 @@ def process_config(
         "source_stats": source_stats,
         "bytecode_stats": bytecode_stats,
         "contract_errors": contract_errors,
+        "remote_chain_id": remote_chain_id,
+        "explorer_chain_id": explorer_chain_id,
+        "fail_on_contract_errors": fail_on_contract_errors,
         "config_path": path,
         "matched_count": matched_count,
         "interrupted": interrupted,
@@ -859,6 +881,7 @@ def print_final_summary(
     if enable_binary_comparison:
         _print_bytecode_summary(all_results)
 
+    _print_contract_errors(all_results)
     _print_allowlist_suggestions(all_results)
 
     logger.divider()
@@ -1028,6 +1051,16 @@ def build_json_report(
             }
         ),
         "contracts": contracts,
+        "configs": [
+            _compact(
+                {
+                    "config": result["config_path"],
+                    "remote_chain_id": result.get("remote_chain_id"),
+                    "explorer_chain_id": result.get("explorer_chain_id"),
+                }
+            )
+            for result in all_results
+        ],
     }
 
 
@@ -1118,13 +1151,20 @@ def main() -> None:
 
     logger.okay(f"Done in {round(execution_time, 3)}s ✨" + " " * 100)
 
+    not_checked = sum(
+        len(result["contract_errors"])
+        for result in all_results
+        if result.get("fail_on_contract_errors", True)
+    )
+
     exit_code = 0
     if error is not None or nothing_checked:
         exit_code = 1
-    elif source_failures + bytecode_failures > 0:
+    elif source_failures + bytecode_failures + not_checked > 0:
         logger.error(
-            "Exiting with non-zero code due to unallowed diffs",
-            f"source={source_failures}, bytecode={bytecode_failures}",
+            "Exiting with non-zero code due to unallowed diffs or contracts not checked",
+            f"source={source_failures}, bytecode={bytecode_failures}, "
+            f"not_checked={not_checked}",
         )
         exit_code = 1
 
@@ -1252,6 +1292,19 @@ def _print_bytecode_summary(all_results: list[dict]) -> None:
         logger.warn("Contracts with uncovered bytecode differences:")
         for stat in failed_diffs:
             logger.warn(f"  • {stat['contract_name']} ({stat['contract_address']})")
+
+
+def _print_contract_errors(all_results: list[dict]) -> None:
+    errors = [error for result in all_results for error in result["contract_errors"]]
+    if not errors:
+        return
+    logger.divider()
+    logger.error("CONTRACTS NOT CHECKED", len(errors))
+    for error in errors:
+        logger.error(
+            f"  • {error['contract_name']} ({error['contract_address']})",
+            error["error"],
+        )
 
 
 def _print_allowlist_suggestions(all_results: list[dict]) -> None:

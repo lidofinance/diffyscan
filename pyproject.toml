@@ -1,6 +1,6 @@
 [project]
 name = "diffyscan"
-version = "1.0.3"
+version = "1.2.0"
 description = "Diff your Ethereum smart contracts code from GitHub against Blockchain explorer verified source code."
 authors = [{ name = "Azat Serikov", email = "azatsdev@gmail.com" }]
 license = { text = "MIT" }
@@ -32,7 +32,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling==1.32.0"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.black]

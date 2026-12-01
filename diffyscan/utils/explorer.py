@@ -107,10 +107,9 @@ def _build_contract_payload(
     return contract
 
 
-def _error_no_source_code_and_exit(address: str) -> None:
+def _raise_unverified_source(address: str) -> None:
     """Report that source code is not available and raise an exception."""
     error_msg = f"Source code is not verified or an EOA address: {address}"
-    logger.error(error_msg)
     raise ExplorerError(error_msg)
 
 
@@ -201,9 +200,12 @@ def _get_contract_from_etherscan(
     results = response["result"]
     if not results:
         raise ExplorerError(f"Empty result from explorer API for contract {contract}")
+    if not isinstance(results, list) or not isinstance(results[0], dict):
+        raise ExplorerError(f"Unexpected explorer result shape for contract {contract}")
     result = results[0]
-    if "ContractName" not in result:
-        _error_no_source_code_and_exit(contract)
+    # An unverified contract comes back with an empty name and source.
+    if not result.get("ContractName") or not result.get("SourceCode"):
+        _raise_unverified_source(contract)
 
     solc_input = result["SourceCode"]
     if not isinstance(solc_input, str):
@@ -243,12 +245,11 @@ def _get_contract_from_zksync(zksync_explorer_hostname: str, contract: str) -> d
 
     if not response.get("verifiedAt"):
         error_msg = f"Contract not verified. Status: {response.get('status_code')}"
-        logger.error(error_msg)
         raise ExplorerError(error_msg)
 
     data = response["request"]
     if "contractName" not in data:
-        _error_no_source_code_and_exit(contract)
+        _raise_unverified_source(contract)
 
     result = {
         "name": data["ContractName"],
@@ -269,7 +270,7 @@ def _get_contract_from_mantle(mantle_explorer_hostname: str, contract: str) -> d
         )
     data = results[0]
     if "ContractName" not in data:
-        _error_no_source_code_and_exit(contract)
+        _raise_unverified_source(contract)
 
     # Build source files dictionary from the primary file and additional sources
     source_files = _build_source_files(
@@ -294,17 +295,42 @@ def _get_contract_from_mantle(mantle_explorer_hostname: str, contract: str) -> d
     )
 
 
-def _get_contract_from_blockscout(explorer_hostname: str, contract: str) -> dict:
+def _get_contract_from_blockscout(
+    explorer_hostname: str, contract: str, api_key: str | None = None
+) -> dict:
     explorer_link = f"https://{explorer_hostname}/api/v2/smart-contracts/{contract}"
-    response = fetch(explorer_link).json()
+    if api_key:
+        explorer_link = f"{explorer_link}?apikey={api_key}"
+    try:
+        response = fetch(explorer_link).json()
+    except ValueError:
+        raise ExplorerError(f"Invalid Blockscout JSON for {contract}") from None
 
-    if "name" not in response:
-        _error_no_source_code_and_exit(contract)
+    if not isinstance(response, dict):
+        raise ExplorerError(f"Expected a Blockscout response object for {contract}")
 
-    if "file_path" not in response or "source_code" not in response:
-        raise ExplorerError(
-            f"Blockscout response missing file_path or source_code for {contract}"
-        )
+    if not response.get("name"):
+        _raise_unverified_source(contract)
+
+    for field in ("name", "file_path", "source_code", "compiler_version"):
+        if not isinstance(response.get(field), str) or not response[field]:
+            raise ExplorerError(f"Invalid Blockscout {field} for {contract}")
+
+    additional_sources = response.get("additional_sources")
+    if additional_sources is not None:
+        if not isinstance(additional_sources, list) or any(
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("file_path"), str)
+            or not entry["file_path"]
+            or not isinstance(entry.get("source_code"), str)
+            for entry in additional_sources
+        ):
+            raise ExplorerError(f"Invalid Blockscout additional_sources for {contract}")
+
+    if response.get("compiler_settings") is not None and not isinstance(
+        response["compiler_settings"], dict
+    ):
+        raise ExplorerError(f"Invalid Blockscout compiler_settings for {contract}")
 
     source_files = _build_source_files(
         response["file_path"],
@@ -318,6 +344,16 @@ def _get_contract_from_blockscout(explorer_hostname: str, contract: str) -> dict
     optimization_runs = response.get(
         "optimization_runs", response.get("optimizations_runs", 0)
     )
+    if isinstance(optimization_runs, bool) or (
+        optimization_runs is not None and not isinstance(optimization_runs, (int, str))
+    ):
+        raise ExplorerError(f"Invalid Blockscout optimization_runs for {contract}")
+    try:
+        optimization_runs = int(optimization_runs or 0)
+    except ValueError:
+        raise ExplorerError(
+            f"Invalid Blockscout optimization_runs for {contract}"
+        ) from None
     solc_input = _build_solc_input(
         source_files,
         optimizer_enabled=response.get("optimization_enabled", False),
@@ -331,6 +367,170 @@ def _get_contract_from_blockscout(explorer_hostname: str, contract: str) -> dict
         constructor_arguments=response.get("constructor_args"),
         evm_version=response.get("evm_version"),
         libraries=response.get("external_libraries"),
+    )
+
+
+#: OKLink names a chain by its short name, not by its chain id.
+OKLINK_CHAIN_SHORT_NAMES = {196: "XLAYER"}
+
+
+def _undo_latin1_decoding(text: str) -> str:
+    """OKLink returns UTF-8 source decoded as Latin-1 ("—" comes back as "â\x80\x94")."""
+    try:
+        return text.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return text
+
+
+def _get_contract_from_oklink(
+    explorer_hostname: str, contract: str, chain_id: int | None
+) -> dict:
+    chain_short_name = (
+        OKLINK_CHAIN_SHORT_NAMES.get(chain_id) if chain_id is not None else None
+    )
+    if chain_short_name is None:
+        raise ExplorerError(
+            f"OKLink needs explorer_chain_id with a known short name, got {chain_id}"
+        )
+    explorer_link = (
+        f"https://{explorer_hostname}/api/v5/explorer/contract/verify-contract-info"
+        f"?chainShortName={chain_short_name}&contractAddress={contract}"
+    )
+    try:
+        response = fetch(explorer_link).json()
+    except ValueError:
+        raise ExplorerError(f"Invalid OKLink JSON for {contract}") from None
+
+    if not isinstance(response, dict) or not isinstance(response.get("data"), list):
+        raise ExplorerError(f"Unexpected OKLink response for {contract}")
+    if response.get("code") != "0":
+        raise ExplorerError(f'Received bad response: {response.get("msg")}')
+    if not response["data"]:
+        _raise_unverified_source(contract)
+
+    data = response["data"][0]
+    for field in ("contractName", "sourceCode", "compilerVersion"):
+        if not isinstance(data.get(field), str) or not data[field]:
+            raise ExplorerError(f"Invalid OKLink {field} for {contract}")
+
+    settings: dict = {}
+    remappings = data.get("remappings")
+    if remappings:
+        if not isinstance(remappings, list):
+            raise ExplorerError(f"Invalid OKLink remappings for {contract}")
+        settings["remappings"] = remappings
+
+    source_code = data["sourceCode"]
+    if source_code.startswith("{"):
+        try:
+            standard_json = json.loads(source_code)
+            source_files = standard_json.get("sources")
+        except (ValueError, AttributeError):
+            raise ExplorerError(f"Invalid OKLink sourceCode for {contract}") from None
+        submitted_settings = standard_json.get("settings")
+        if submitted_settings is not None:
+            if not isinstance(submitted_settings, dict):
+                raise ExplorerError(f"Invalid OKLink settings for {contract}")
+            # The submitted settings win; the top-level fields are defaults.
+            settings = {**settings, **copy.deepcopy(submitted_settings)}
+        if (
+            not isinstance(source_files, dict)
+            or not source_files
+            or any(
+                not isinstance(entry, dict) or not isinstance(entry.get("content"), str)
+                for entry in source_files.values()
+            )
+        ):
+            raise ExplorerError(f"Invalid OKLink sources for {contract}")
+        source_files = {
+            path: {"content": _undo_latin1_decoding(entry["content"])}
+            for path, entry in source_files.items()
+        }
+    else:
+        source_files = {
+            data["contractName"]: {"content": _undo_latin1_decoding(source_code)}
+        }
+
+    solc_input = _build_solc_input(
+        source_files,
+        optimizer_enabled=data.get("optimization") == "1",
+        optimizer_runs=data.get("optimizationRuns", 0),
+        settings=settings,
+    )
+    # OKLink has no constructor arguments; the bytecode step reads them from the
+    # creation of the contract.
+    return _build_contract_payload(
+        data["contractName"],
+        data["compilerVersion"],
+        solc_input,
+        evm_version=data.get("evmVersion"),
+        libraries=data.get("libraryInfo"),
+    )
+
+
+# The fields that the Sourcify adapter reads; the full record also holds the bytecode.
+SOURCIFY_FIELDS = "compilation,stdJsonInput,creationBytecode.transformationValues"
+
+
+def _get_contract_from_sourcify(
+    explorer_hostname: str, contract: str, chain_id: int | None
+) -> dict:
+    if chain_id is None:
+        raise ExplorerError("Sourcify needs explorer_chain_id")
+    explorer_link = (
+        f"https://{explorer_hostname}/server/v2/contract/{chain_id}/{contract}"
+        f"?fields={SOURCIFY_FIELDS}"
+    )
+    try:
+        response = fetch(explorer_link).json()
+    except ValueError:
+        raise ExplorerError(f"Invalid Sourcify JSON for {contract}") from None
+
+    if not isinstance(response, dict):
+        raise ExplorerError(f"Unexpected Sourcify response for {contract}")
+    if "match" not in response:
+        raise ExplorerError(f'Received bad response: {response.get("message")}')
+    # Sourcify answers `match: null` for an address without verified source.
+    if not response["match"]:
+        _raise_unverified_source(contract)
+
+    compilation = response.get("compilation")
+    standard_json = response.get("stdJsonInput")
+    if not isinstance(compilation, dict) or not isinstance(standard_json, dict):
+        raise ExplorerError(f"Unexpected Sourcify response for {contract}")
+    for field in ("name", "compilerVersion"):
+        if not isinstance(compilation.get(field), str) or not compilation[field]:
+            raise ExplorerError(f"Invalid Sourcify {field} for {contract}")
+    if compilation.get("language") != "Solidity":
+        raise ExplorerError(
+            f'Sourcify source of {contract} is {compilation.get("language")}, not Solidity'
+        )
+
+    source_files = standard_json.get("sources")
+    settings = standard_json.get("settings") or {}
+    if (
+        not isinstance(source_files, dict)
+        or not source_files
+        or not isinstance(settings, dict)
+    ):
+        raise ExplorerError(f"Invalid Sourcify stdJsonInput for {contract}")
+
+    # Present only when Sourcify also matched the creation bytecode.
+    creation = response.get("creationBytecode") or {}
+    values = (
+        creation.get("transformationValues") if isinstance(creation, dict) else None
+    )
+    constructor_arguments = (
+        values.get("constructorArguments") if isinstance(values, dict) else None
+    )
+    return _build_contract_payload(
+        compilation["name"],
+        # The other explorers give the version with a leading "v".
+        "v" + compilation["compilerVersion"].removeprefix("v"),
+        _build_solc_input(
+            source_files, optimizer_enabled=False, optimizer_runs=0, settings=settings
+        ),
+        constructor_arguments=constructor_arguments,
     )
 
 
@@ -583,35 +783,54 @@ def merge_libraries(
     return merged or None
 
 
+def _in_domain(explorer_hostname: str, domain: str) -> bool:
+    return explorer_hostname == domain or explorer_hostname.endswith("." + domain)
+
+
+def _get_contract_from_blockscout_pro(
+    token: str | None, explorer_hostname: str, contract: str, chain_id: int | None
+) -> dict:
+    if chain_id is None:
+        raise ExplorerError(f"{explorer_hostname} needs explorer_chain_id")
+    return _get_contract_from_blockscout(
+        f"{explorer_hostname}/{chain_id}", contract, token
+    )
+
+
 def _get_explorer_fetcher(explorer_hostname: str) -> tuple:
     """
     Determine which fetcher function to use based on the explorer hostname.
 
     Returns a tuple of (fetcher_function, requires_token)
     """
-    if explorer_hostname.startswith("zksync"):
+    if explorer_hostname == "api.blockscout.com":
+        return _get_contract_from_blockscout_pro, True
+    elif explorer_hostname.startswith("zksync"):
         return _get_contract_from_zksync, False
-    elif explorer_hostname.endswith("mantle.xyz"):
+    elif _in_domain(explorer_hostname, "mantle.xyz"):
         return _get_contract_from_mantle, False
-    elif explorer_hostname.endswith("lineascan.build"):
+    elif _in_domain(explorer_hostname, "oklink.com"):
+        return (
+            lambda token, hostname, address, chain_id=None: _get_contract_from_oklink(
+                hostname, address, chain_id
+            ),
+            True,
+        )
+    elif _in_domain(explorer_hostname, "sourcify.dev"):
+        return (
+            lambda token, hostname, address, chain_id=None: _get_contract_from_sourcify(
+                hostname, address, chain_id
+            ),
+            True,
+        )
+    elif _in_domain(explorer_hostname, "lineascan.build"):
         return (
             lambda hostname, address, token=None, chain_id=None: _get_contract_from_etherscan(
                 None, hostname, address, chain_id
             ),
             False,
         )
-    elif any(
-        explorer_hostname.endswith(domain)
-        for domain in [
-            "mode.network",
-            "blockscout.com",
-            "swellnetwork.io",
-            "lisk.com",
-            "inkonchain.com",
-            "routescan.io",
-            "monadvision.com",
-        ]
-    ):
+    elif _in_domain(explorer_hostname, "blockscout.com"):
         return _get_contract_from_blockscout, False
     else:
         # Default to Etherscan-compatible
