@@ -68,6 +68,7 @@ contracts:
   "0x00000006dA9f179BFE250Dd1c51cD2d3581930c8": DepositQueue
   "0x000000000b98f77a017b5d3468400c5C597a3Bde": SyncDepositQueue
   "0x000000000c139266BA06170Ed1DeacA6d11903c1": RedeemQueue
+  "0x0000000038801C7281284f8F68B80B679F64a074": SyncRedeemQueue
   "0x0000000F0d3D1c31b72368366A4049C05E291D58": Oracle
   "0x000000000c79D2B5cD58AE545afc83030233D7B6": BurnableTokenizedShareManager
   "0x0000000dE74e5D51651326E0A3e1ACA94bEAF6E1": FeeManager
@@ -82,7 +83,9 @@ explorer_chain_id: 1
 
 github_repo:
   url: https://github.com/mellow-finance/flexible-vaults
-  commit: c9c71818f0a8bead183f9860db3b8bbceb7b8f37
+  # 69bbaf17 adds src/queues/SyncRedeemQueue.sol to c9c71818; the other sources of this config are the same in both.
+  # Audit of that file: https://github.com/lidofinance/audits/blob/main/earn/2026-07-15_MixBytes_Mellow-SyncRedeemQueue.pdf
+  commit: 69bbaf17530dc5127ecf9049cceaab141f516a1e
   relative_root: ""
 
 dependencies:

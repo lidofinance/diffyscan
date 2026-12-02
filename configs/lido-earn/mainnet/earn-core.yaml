@@ -28,6 +28,7 @@ contracts:
   "0xfe76b5fd238553D65Ce6dd0A572C0fda629F8421": TransparentUpgradeableProxy
   "0x000000000c139266BA06170Ed1DeacA6d11903c1": RedeemQueue
   "0x0000000b2082667589A16c4cF18e9f923781c471": SignatureRedeemQueue
+  "0x0000000038801C7281284f8F68B80B679F64a074": SyncRedeemQueue
 
   # RiskManager
   "0xa51E4FA916b939Fa451520D2B7600c740d86E5A0": TransparentUpgradeableProxy
@@ -89,7 +90,9 @@ explorer_chain_id: 1
 github_repo:
   url: https://github.com/mellow-finance/flexible-vaults
   # Latest audit: https://2485622279-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2FPyujKH9RYkVLASDhGflO%2Fuploads%2F3TMwsLt6Q2z3Wutyewuo%2FNM_0758_Mellow-1.pdf?alt=media&token=187ae9c0-f4fd-44b0-bfd8-d5b003bcd94b
-  commit: c9c71818f0a8bead183f9860db3b8bbceb7b8f37
+  # 69bbaf17 adds src/queues/SyncRedeemQueue.sol to c9c71818; the other sources of this config are the same in both.
+  # Audit of that file: https://github.com/lidofinance/audits/blob/main/earn/2026-07-15_MixBytes_Mellow-SyncRedeemQueue.pdf
+  commit: 69bbaf17530dc5127ecf9049cceaab141f516a1e
   relative_root: ""
 
 dependencies:
