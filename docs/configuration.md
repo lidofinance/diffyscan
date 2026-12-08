@@ -84,29 +84,53 @@ does not use them during verification.
 | Hostname | API | Token sent by adapter |
 | --- | --- | --- |
 | Starts with `zksync` | zkSync contract verification API | Not used |
-| Ends with `mantle.xyz` | Mantle Etherscan-style API | Not used |
-| Ends with `lineascan.build` | Etherscan-style API | Not used |
-| Ends with `blockscout.com`, `mode.network`, `swellnetwork.io`, `lisk.com`, `inkonchain.com`, `routescan.io`, or `monadvision.com` | Blockscout API v2 | Not used |
+| `mantle.xyz` or its subdomain | Mantle Etherscan-style API | Not used |
+| `lineascan.build` or its subdomain | Etherscan-style API | Not used |
+| `blockscout.com`, `mode.network`, `swellnetwork.io`, `lisk.com`, `inkonchain.com`, `routescan.io`, `monadvision.com`, `xlayerscan.com`, or a subdomain of one | Blockscout API v2 | Not used |
+| `oklink.com` or its subdomain | OKLink contract verification info, chain by `explorer_chain_id` | Not used |
+| `sourcify.dev` or its subdomain | Sourcify API v2, chain by `explorer_chain_id` | Not used |
+| `api.blockscout.com` | Blockscout PRO API v2 | Required |
 | Anything else | Etherscan API | Required |
 
 The Etherscan path reads the token from the variable named by
 `explorer_token_env_var`. With `explorer_chain_id` set, requests go to the
 multi-chain `/v2/api` endpoint; without it, to the legacy `/api` endpoint.
 
+OKLink names a chain by its short name: `OKLINK_CHAIN_SHORT_NAMES` in
+[`diffyscan/utils/explorer.py`](../diffyscan/utils/explorer.py) maps
+`explorer_chain_id` to it. OKLink returns no constructor arguments, so the
+bytecode comparison reads them from the creation of the contract (see
+[Bytecode Comparison](bytecode-comparison.md)).
+
+Sourcify needs `explorer_chain_id`. Use it for a chain that Etherscan does not
+serve; the [Sourcify chain list](https://sourcify.dev/server/chains) names the
+chains. The adapter reads the standard JSON input of the verified contract with
+its settings. Sourcify gives the constructor arguments only when it matched the
+creation bytecode; without them the bytecode comparison reads them from the
+creation of the contract.
+
 The Token column describes what the request sends. Diffyscan resolves a token
 before selecting the explorer, so the variable named by
 `explorer_token_env_var` (or the `ETHERSCAN_EXPLORER_TOKEN` fallback) must
 hold a value even for explorers that do not use it.
 
-The Blockscout domains are matched literally. A Blockscout instance on any
+A domain matches itself and its subdomains, not a longer name such as
+`evilblockscout.com`. A Blockscout instance on any
 other domain falls into the Etherscan path instead of the Blockscout v2 path.
 Depending on the host and `explorer_chain_id`, the request may fail or an
 Etherscan-compatible endpoint may return only the primary source under the
 contract name while omitting additional sources. The latter case fails later
-with missing-GitHub-source or compilation errors. Extend
+with missing-GitHub-source or compilation errors. For such a chain, use
+`api.blockscout.com` with `explorer_chain_id`.
+
+A config with `explorer_hostname: api.blockscout.com` must set
+`explorer_chain_id` and `explorer_token_env_var`; Diffyscan does not send the
+Etherscan key to it. The PRO API does not serve each chain. On 2026-11-16 it
+answered `Network not supported` for X Layer (196), Monad (143) and Swell
+(1923), and HTTP 402 (paid plan) for Base (8453). For such a chain, extend
 `_get_explorer_fetcher` in
-[`diffyscan/utils/explorer.py`](../diffyscan/utils/explorer.py) to add a
-domain.
+[`diffyscan/utils/explorer.py`](../diffyscan/utils/explorer.py) with the
+domain of its Blockscout instance or with another adapter.
 
 ## HTTP requests and explorer failures
 
