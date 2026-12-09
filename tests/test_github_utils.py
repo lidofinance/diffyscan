@@ -2,6 +2,7 @@ import base64
 import json
 
 import pytest
+import requests
 
 from diffyscan.utils.custom_exceptions import ExplorerError
 from diffyscan.utils.github import (
@@ -168,12 +169,12 @@ def test_get_file_from_github_ignores_tampered_cache(monkeypatch, tmp_path):
 
 
 def test_get_file_from_github_reports_a_missing_file(monkeypatch):
-    def fake_fetch(url, headers=None):
-        error = ExplorerError("HTTP error: 404 Client Error: Not Found")
-        error.status = 404
-        raise error
-
-    monkeypatch.setattr("diffyscan.utils.github.fetch", fake_fetch)
+    response = requests.Response()
+    response.status_code = 404
+    response.reason = "Not Found"
+    monkeypatch.setattr(
+        "diffyscan.utils.http_client.requests.get", lambda url, headers: response
+    )
 
     content = get_file_from_github(
         "github-token",
@@ -190,14 +191,14 @@ def test_get_file_from_github_reports_a_missing_file(monkeypatch):
 
 
 def test_get_file_from_github_still_raises_other_http_errors(monkeypatch):
-    def fake_fetch(url, headers=None):
-        error = ExplorerError("HTTP error: 401 Client Error: Unauthorized")
-        error.status = 401
-        raise error
+    response = requests.Response()
+    response.status_code = 401
+    response.reason = "Unauthorized"
+    monkeypatch.setattr(
+        "diffyscan.utils.http_client.requests.get", lambda url, headers: response
+    )
 
-    monkeypatch.setattr("diffyscan.utils.github.fetch", fake_fetch)
-
-    with pytest.raises(ExplorerError):
+    with pytest.raises(ExplorerError) as error:
         get_file_from_github(
             "github-token",
             {
@@ -208,3 +209,5 @@ def test_get_file_from_github_still_raises_other_http_errors(monkeypatch):
             "src/Demo.sol",
             None,
         )
+
+    assert error.value.status == 401
