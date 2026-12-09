@@ -48,6 +48,7 @@ contracts:
   "0x87631dbf0224234107B593c874f63f577e1336Da": TransparentUpgradeableProxy # Verifier 0
   "0x902FbA36Ca71b8FF947CB1A0fAE9b3a4f586Eb38": TransparentUpgradeableProxy # Subvault 1
   "0x837e702a45c57d6D713466D6C44f5274BDbFC05E": TransparentUpgradeableProxy # Verifier 1
+  "0x67C3b4E8A1beA52e2a5e3311cc1962379022257A": TransparentUpgradeableProxy # Subvault 2
   "0x72A4a9c6d3eF29e23b19B0cBA159cb87730AA69F": TransparentUpgradeableProxy # Verifier 2
   "0xBb647898e0CF0aE81Ac480d04A8a9973763eBD2D": TransparentUpgradeableProxy # SyncDepositQueue (USDC)
   "0x8B857170F2a6C10Ce64ec8b920428ca977fb7710": TransparentUpgradeableProxy # RedeemQueue (USDC)
@@ -354,6 +355,11 @@ allowed_diffs:
         immutables:
           - offset: 16
             value: "0x000000000000000000000000697ae09d68078124d2b0f85156035828db6a209f"
+    "0x67C3b4E8A1beA52e2a5e3311cc1962379022257A":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000b1a8d48b3439e6d065c0858de88d785184a5a352"
     "0x72A4a9c6d3eF29e23b19B0cBA159cb87730AA69F":
       - reason: ProxyAdmin is created in the proxy constructor
         immutables:
