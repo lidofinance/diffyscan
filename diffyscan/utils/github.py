@@ -8,6 +8,7 @@ from .common import (
     parse_repo_link,
     save_cache,
 )
+from .custom_exceptions import ExplorerError
 from .http_client import fetch
 from .logger import logger
 
@@ -76,7 +77,14 @@ def _fetch_github_json(
         path_to_file,
         commit,
     )
-    response = fetch(github_api_url, headers=_get_github_headers(github_api_token))
+    try:
+        response = fetch(github_api_url, headers=_get_github_headers(github_api_token))
+    except ExplorerError as error:
+        # A commit without the file answers 404: the caller reports the file as missing,
+        # so the source diff shows it as added instead of the whole contract erroring out.
+        if error.status == 404:
+            return github_api_url, None
+        raise
     return github_api_url, response.json()
 
 

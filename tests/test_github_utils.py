@@ -1,6 +1,10 @@
 import base64
 import json
 
+import pytest
+import requests
+
+from diffyscan.utils.custom_exceptions import ExplorerError
 from diffyscan.utils.github import (
     get_file_from_github,
     get_file_from_github_recursive,
@@ -162,3 +166,48 @@ def test_get_file_from_github_ignores_tampered_cache(monkeypatch, tmp_path):
 
     assert first == second == "contract Cached {}"
     assert calls["count"] == 2
+
+
+def test_get_file_from_github_reports_a_missing_file(monkeypatch):
+    response = requests.Response()
+    response.status_code = 404
+    response.reason = "Not Found"
+    monkeypatch.setattr(
+        "diffyscan.utils.http_client.requests.get", lambda url, headers: response
+    )
+
+    content = get_file_from_github(
+        "github-token",
+        {
+            "url": "https://github.com/user/repo",
+            "commit": "abc123",
+            "relative_root": "",
+        },
+        "src/interfaces/IAdded.sol",
+        None,
+    )
+
+    assert content is None
+
+
+def test_get_file_from_github_still_raises_other_http_errors(monkeypatch):
+    response = requests.Response()
+    response.status_code = 401
+    response.reason = "Unauthorized"
+    monkeypatch.setattr(
+        "diffyscan.utils.http_client.requests.get", lambda url, headers: response
+    )
+
+    with pytest.raises(ExplorerError) as error:
+        get_file_from_github(
+            "github-token",
+            {
+                "url": "https://github.com/user/repo",
+                "commit": "abc123",
+                "relative_root": "",
+            },
+            "src/Demo.sol",
+            None,
+        )
+
+    assert error.value.status == 401

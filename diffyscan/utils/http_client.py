@@ -11,7 +11,7 @@ import requests
 
 from .. import __version__
 from .common import mask_text
-from .custom_exceptions import NodeError, ExplorerError
+from .custom_exceptions import BaseCustomException, NodeError, ExplorerError
 from .logger import logger
 
 USER_AGENT_ENV_VAR = "DIFFYSCAN_USER_AGENT"
@@ -162,10 +162,11 @@ def _handle_request_errors(error_class: type[BaseException]):
                         body = f" Response: {exc.response.text}"
                     except Exception:
                         pass
+                error = error_class(_redact_url(f"HTTP error: {exc}{body}", url))
+                if exc.response is not None and isinstance(error, BaseCustomException):
+                    error.status = exc.response.status_code
                 # `from None` keeps the unredacted requests exception out of tracebacks
-                raise error_class(
-                    _redact_url(f"HTTP error: {exc}{body}", url)
-                ) from None
+                raise error from None
             except requests.exceptions.RequestException as exc:
                 raise error_class(_redact_url(str(exc), url)) from None
 

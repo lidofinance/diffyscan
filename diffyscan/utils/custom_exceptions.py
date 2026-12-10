@@ -1,5 +1,7 @@
 class BaseCustomException(Exception):
     prefix = ""
+    # The HTTP status of the failed request, when the error came from one.
+    status: int | None = None
 
     def __init__(self, reason: str):
         message = f"{self.prefix}: {reason}" if self.prefix else reason
