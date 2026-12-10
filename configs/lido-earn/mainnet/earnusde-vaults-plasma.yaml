@@ -99,3 +99,63 @@ bytecode_comparison:
     "0x9d84510ED5dA4adc6Be2726F6C27B3AD68fDAd92": "000000000000000000000000e98be1e5538fcbd716c506052eb1fd5d6fc495a300000000000000000000000093a797643d74fc81e7a51f3f84a9d78f930435d10000000000000000000000000dd73341d6158a72b4d224541f1094188f57076e000000000000000000000000db8837c1946f28d9766d9ca7470160b663198dd9" # OracleSubmitter
     # TimelockController — verified on Plasma but explorer returns empty ctor args (CREATE2); args taken from creation bytecode tail
     "0xFC950F8C0064071a5D762783Cf726Fa0CC2722Fe": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000dd73341d6158a72b4d224541f1094188f57076e00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000dd73341d6158a72b4d224541f1094188f57076e000000000000000000000000e98be1e5538fcbd716c506052eb1fd5d6fc495a30000000000000000000000000000000000000000000000000000000000000002000000000000000000000000a916fd5252160a7e56a6405741de76dc0da5a0cd0000000000000000000000006e887af318c6b29cee42ea28953bd0badb3ce638" # TimelockController
+
+allowed_diffs:
+  bytecode:
+    "0x49DAb986A4288bE616f44733d56397d3410fD331":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000c9f42cfcfdf17479114e8dbf3607954080d38653"
+    "0x351C5644D4d8502385b28Fe3Ef36B44C4b4cEb1c":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000004ce3095a7befd4bbec27025d39e7ef680d86da20"
+    "0xa11BE438F1961dB47F6660BDAF59b05C0200ADC5":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000ff5124787c2adb77c064497dc20de0d022229930"
+    "0xbaaE2F02d3a4f33eC164902e5A9E980Cb4c71afB":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000c7f37769657d4ef023bd180376f4c37b786a445e"
+    "0xeF886da65AA032ce51517a555540339d08effd83":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000252f43bf2863830a33d8865046183eaf795767c7"
+    "0xDCa60DBDa06418dB843779486D61cc89208634DE":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000eddc9e0cca1a039688d2ac008657841f7d173c5d"
+    "0xdB8837c1946f28d9766d9CA7470160B663198DD9":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000145e195b5d3072c5a5da923c70e84fc7e63de2ca"
+    "0x906703a4e566D04828845b6C2918B1767E24752A":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000e91f985fa14ca024c5880ba7910a97b134e1d47f"
+    "0x4FD8e72bEA84dc3B947672E49734e457a196bbdb":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000006a21beb45cb3d3a7265c97ebaa0adc9f39fa4724"
+    "0x6B2EaDFD25947b6eD2657f9DCb5bf4413113cc9E":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000006bc2b37cbd611bc27223e4dbd01f245f6f46d4c1"
+    "0xFC950F8C0064071a5D762783Cf726Fa0CC2722Fe":
+      - reason: >-
+          Only the CBOR metadata hash differs: the Plasma explorer has the source under contracts/,
+          not lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/. The runtime
+          code, CBOR included, is equal to the Base TimelockController 0x9Cf9B6B0833a115747bF3A8c5EF1924c9CaFCA7D,
+          which matches its source exactly.
+        cbor_metadata: true

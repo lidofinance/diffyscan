@@ -133,3 +133,76 @@ bytecode_comparison:
     "0x0000000005a67199ABE0f9C995EAB9DaDfA31Ccd": "000000000000000000000000da2a7ae07b6803fef9d95e47ab83c8a5a09929f000000000000000000000000052d56c20b0c8d403888880d0a1610e5ed17adda80000000000000000000000009885215ef8db25c87466e73018061e532784d716000000000000000000000000727c295b5d99b15280ca8736b6f97aba6aed0e88000000000000000000000000bbcd2ac50af2ea12cc9cb7b16dbda85859beb3da" # VaultConfigurator
     "0x870DB41df0905cc5a790f6582a3dA99A4A33F923": "0000000000000000000000000000000072bafceaff1ad0237ea58f06cfc4467f00000000000000000000000081698f87c6482bf1ce9bfcfc0f103c4a0adf0af000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000064439fab9100000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000020000000000000000000000000e98be1e5538fcbd716c506052eb1fd5d6fc495a300000000000000000000000000000000000000000000000000000000" # TransparentUpgradeableProxy
     "0x000000001CC8c3E40856E956db870095EF6C98bd": "0000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000064d656c6c6f770000000000000000000000000000000000000000000000000000" # SyncDepositQueue
+
+allowed_diffs:
+  bytecode:
+    "0x00000000741292C88f9fF5050b07051C4f592EBf":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x00000000000000000000000044231e174c4662c197443b02eb5e9e71f368a6d9"
+    "0xAfef40968b5304135677f0C89203948e1A145105":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000009edd95ed9a618911acb8ad43894344fcc5fbadde"
+    "0xF429ba2a8437E7de85078CF7481E8Ad52df7E58c":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000002ddb00912601f9447ee818b8574a475e9b4beba1"
+    "0x52d56c20B0C8d403888880d0A1610e5ed17addA8":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000e552f353b1df4265c1852c52fcca08b0889bd2a9"
+    "0x727c295b5D99b15280Ca8736b6F97ABA6aEd0E88":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x00000000000000000000000024e54579e6931a1de1dbb0de15119be5d9fb68be"
+    "0xe08dc488bD6756323F8bf478869529D03db627ef":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000c494d937ecbcef9d48b398a765ce5893ea780b62"
+    "0x9885215ef8DB25C87466E73018061e532784D716":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000968a436697ac3ed0ac79c3ff55da180d428f16d9"
+    "0xDA2a7aE07B6803feF9d95E47Ab83c8a5A09929F0":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x00000000000000000000000066e406ccbe6982604e63cbc1e5e60404f3663780"
+    "0xA64e324DFF04e3C0613ff0706867868C7b370a45":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000002e1658b8c3228ced031c016c404e0f00b74e0391"
+    "0x9fBAF5AEB9F52bA57E1cC1D3050eac6d75Df8ae7":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x00000000000000000000000012b433eb13ada311688ada7d81b047e43fe416c5"
+    "0xBBCD2aC50aF2EA12Cc9cb7B16dBDa85859BeB3da":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000009577f0bd67e77ea8aea8e40b1444d4823c4e13d3"
+    "0xC5a52E4bB718Dfe86938e5cB967362EdA1E62698":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x0000000000000000000000003f24b894cf23e2ccbd92deac837ba63ff27233cc"
+    "0x711F6236e325634AA8c1F692b5312bfF3A8558D0":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000792bcab07ab5bc9efdb98cf66ad4a3b481540ae9"
+    "0x870DB41df0905cc5a790f6582a3dA99A4A33F923":
+      - reason: ProxyAdmin is created in the proxy constructor
+        immutables:
+          - offset: 16
+            value: "0x000000000000000000000000b29abad2d971377c9a38389184b592bda1287045"
