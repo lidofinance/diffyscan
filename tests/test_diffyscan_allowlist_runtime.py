@@ -312,6 +312,19 @@ def test_extra_sources_are_added_to_github_compilation(monkeypatch):
     assert "C.sol" in calls
 
 
+def test_flat_explorer_source_is_fetched_with_sol_extension(monkeypatch):
+    monkeypatch.setattr(runner, "get_solc_sources", lambda solc_input: ["Proxy"])
+    calls = _fetcher(monkeypatch, {"Proxy.sol": "contract Proxy {}"})
+
+    solc_input, missing = runner._build_github_solc_input(
+        {"solcInput": {}}, {}, "github-token", False, False
+    )
+
+    assert calls == ["Proxy.sol"]
+    assert missing == []
+    assert solc_input["sources"] == {"Proxy": {"content": "contract Proxy {}"}}
+
+
 def test_extra_source_already_in_explorer_list_is_not_fetched_twice(monkeypatch):
     monkeypatch.setattr(runner, "get_solc_sources", lambda solc_input: ["A.sol"])
     calls = _fetcher(monkeypatch, {"A.sol": "a"})

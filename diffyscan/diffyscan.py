@@ -94,8 +94,15 @@ def _build_github_solc_input(
     for path_to_file in paths:
         if path_to_file in updated_sources:
             continue
+        # A flat explorer source is keyed by the contract name alone; the
+        # source diff looks it up as <name>.sol, so do the same here.
+        github_path = (
+            f"{path_to_file}.sol"
+            if "/" not in path_to_file and "." not in path_to_file
+            else path_to_file
+        )
         github_file = _fetch_github_source(
-            path_to_file,
+            github_path,
             config,
             github_api_token,
             recursive_parsing,
