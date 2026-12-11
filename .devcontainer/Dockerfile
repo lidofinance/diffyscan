@@ -3,9 +3,9 @@
 # COPY --from below copies only the static /uv and /uvx binaries; the OS layers stay out.
 # BuildKit attaches build provenance and an SBOM as attestation manifests; verify with:
 #   gh attestation verify oci://ghcr.io/astral-sh/uv:<version> --owner astral-sh
-FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
+FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
 
-FROM mcr.microsoft.com/devcontainers/python:3.15@sha256:0ae003ea761a00b8f8809cfdd08a04edfb1c7f17e76c413b27882ce5939a65f4
+FROM mcr.microsoft.com/devcontainers/python:3.15@sha256:6e261c4a01a94ab86485a6b9d08083c3e968ea51440c0c24b6efaa771c33312d
 
 COPY --from=uv /uv /uvx /bin/
 
