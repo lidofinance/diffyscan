@@ -7,6 +7,7 @@ import time
 import traceback
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from dotenv import load_dotenv
 
@@ -374,6 +375,8 @@ def run_source_diff(
     file_results = []
     report_table = []
 
+    # An address may recur across configs, and source paths can share a basename.
+    comparison_id = uuid4().hex
     for file_number, (path_to_file, source_code) in enumerate(
         source_files.items(), start=1
     ):
@@ -398,7 +401,8 @@ def run_source_diff(
         github_lines = github_content.splitlines()
         explorer_lines = explorer_content.splitlines()
         diff_report_filename = (
-            f"{DIFFS_DIR}/{contract_address_from_config}/{filename}.html"
+            f"{DIFFS_DIR}/{contract_address_from_config}/"
+            f"{comparison_id}/{file_number}-{filename}.html"
         )
         diff_html = difflib.HtmlDiff().make_file(github_lines, explorer_lines)
         Path(diff_report_filename).parent.mkdir(parents=True, exist_ok=True)
