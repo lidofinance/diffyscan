@@ -1,3 +1,5 @@
+import pytest
+
 import diffyscan.diffyscan as runner
 from diffyscan.utils.custom_exceptions import CompileError, DeploymentSimulationError
 
@@ -323,6 +325,30 @@ def test_flat_explorer_source_is_fetched_with_sol_extension(monkeypatch):
     assert calls == ["Proxy.sol"]
     assert missing == []
     assert solc_input["sources"] == {"Proxy": {"content": "contract Proxy {}"}}
+
+
+@pytest.mark.parametrize(
+    ("sources", "extras", "expected_paths"),
+    [
+        (["Main.sol", "Types"], [], ["Main.sol", "Types"]),
+        (["Main.sol"], ["Types"], ["Main.sol", "Types"]),
+        (["Main"], ["Types"], ["Main.sol", "Types"]),
+        (["Types"], [], ["Types"]),
+    ],
+)
+def test_bytecode_keeps_literal_paths(monkeypatch, sources, extras, expected_paths):
+    contract = {"name": "Main", "solcInput": {"sources": {p: {} for p in sources}}}
+    calls = _fetcher(
+        monkeypatch, {"Main.sol": "main", "Types": "literal", "Types.sol": "other"}
+    )
+
+    solc_input, missing = runner._build_github_solc_input(
+        contract, {}, "github-token", False, False, extras
+    )
+
+    assert calls == expected_paths
+    assert missing == []
+    assert solc_input["sources"]["Types"] == {"content": "literal"}
 
 
 def test_extra_source_already_in_explorer_list_is_not_fetched_twice(monkeypatch):
