@@ -402,7 +402,7 @@ def run_source_diff(
         explorer_lines = explorer_content.splitlines()
         diff_report_filename = (
             f"{DIFFS_DIR}/{contract_address_from_config}/"
-            f"{comparison_id}/{file_number}-{filename}.html"
+            f"{comparison_id}/{file_number}.html"
         )
         diff_html = difflib.HtmlDiff().make_file(github_lines, explorer_lines)
         Path(diff_report_filename).parent.mkdir(parents=True, exist_ok=True)

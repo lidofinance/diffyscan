@@ -511,6 +511,23 @@ def test_report_for_changed_source_survives_identical_namesake(
     assert "Unchanged" not in html
 
 
+def test_report_preserves_long_source_path(tmp_path, monkeypatch, capsys):
+    path = "src/" + "a" * 246 + ".sol"
+    contracts = _source_reports(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        {path: {"content": "Deployed"}},
+        {"abc": {path: "Reviewed"}},
+    )
+
+    (diff,) = contracts[0]["source"]["diffs"]
+    assert diff["path"] == path
+    html = Path(diff["report"]).read_text()
+    assert "Reviewed" in html
+    assert "Deployed" in html
+
+
 def test_report_for_repeated_address_keeps_each_revision(tmp_path, monkeypatch, capsys):
     contracts = _source_reports(
         tmp_path,
