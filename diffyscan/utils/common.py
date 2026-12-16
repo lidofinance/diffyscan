@@ -306,4 +306,4 @@ def mask_text(text: str, show_start: int = 3, show_end: int = 3) -> str:
 def parse_repo_link(repo_link: str) -> str:
     """Extract user/repo from a GitHub repository URL."""
     path = urlparse(repo_link).path
-    return path.split("tree")[0].strip("/")
+    return "/".join(path.strip("/").split("/")[:2])

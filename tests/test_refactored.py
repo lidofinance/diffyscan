@@ -229,6 +229,10 @@ class TestCommon:
         url = "https://github.com/user/repo"
         assert parse_repo_link(url) == "user/repo"
 
+    def test_parse_repo_link_with_tree_in_name(self):
+        url = "https://github.com/treehouse-gaia/tETH"
+        assert parse_repo_link(url) == "treehouse-gaia/tETH"
+
 
 # --- constants tests ---
 
