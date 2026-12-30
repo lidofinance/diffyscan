@@ -1,0 +1,29 @@
+    contracts:
+      "0x27e10d20847755C5e36f3f61bA49eb60614091E1": PQRequestGateway
+      "0xa1694871bD8A3CbA418f49BB87E3036612d25790": PQRegistrationAdapter
+      "0x9487e67f33F72B153A8b0093D85C0B34b04d4804": PQRegistrationAdapter
+      "0xdDECFD30E40D44Eceb2F12049a0d9B724B541F0A": PQRegistrationAdapter
+      "0x9440c96AB3336E1eFff876E91a875065501C2F40": PQConsolidationAdapter
+      "0x0FdaA49fa1EE9718B37f0573BA37c90B0b2bEE2f": WithdrawalVault
+    
+    network: mainnet
+    explorer_hostname: api.etherscan.io
+    explorer_token_env_var: ETHERSCAN_EXPLORER_TOKEN
+    explorer_chain_id: 1
+    
+    github_repo:
+      url: https://github.com/lidofinance/core
+      commit: ee292788b376ef7f6e185aa4779637e784d75ac5
+      relative_root: ""
+    
+    dependencies:
+      "@openzeppelin/contracts-v4.4":
+        url: https://github.com/OpenZeppelin/openzeppelin-contracts
+        commit: 6bd6b76d1156e20e45d1016f355d154141c7e5b9 # v4.4.1
+        relative_root: contracts
+      "@openzeppelin/contracts-v5.2":
+        url: https://github.com/OpenZeppelin/openzeppelin-contracts
+        commit: acd4ff74de833399287ed6b31b4debf6b2b35527 # v5.2.0
+        relative_root: contracts
+    
+    fail_on_bytecode_comparison_error: true
