@@ -15,7 +15,7 @@ contracts:
   "0xa96021eff64e8fe927424c77902c56c4f17d10a5": OssifiableProxy # ExitPenalties proxy
   "0x5131f7f71c69b25ae320457d5543ae0a26e4a7c2": ExitPenalties
   "0x2ee500885870b020e84e86a09a5d26d1eeec3e5e": Ejector
-  "0x69b4c32a43565e768794d41b4a265f86de61b861": Verifier
+  "0x2c76710bf900286623e4fca9eae6ca585bd4cf54": Verifier
   "0x78e36353fe904c3685585d9f3204d4aacb3ad506": PermissionlessGate
   "0x3c57f1b5381f02f182006bc520ab9183039c0185": Dummy
   "0x27d9ba23cb75ddf684fcaa9786282e3ab42f7445": Dummy
@@ -37,7 +37,7 @@ explorer_chain_id: 1
 
 github_repo:
   url: https://github.com/lidofinance/staking-modules
-  commit: 4d3de6658499e1c1774951780a97d7ae25ca18b8
+  commit: 483a7803be04849d22363cf2a60c5da36e971f8e
   relative_root: ""
 
 dependencies:
@@ -53,21 +53,6 @@ dependencies:
 fail_on_bytecode_comparison_error: true
 
 allowed_diffs:
-  source:
-    "0x2ee500885870b020e84e86a09a5d26d1eeec3e5e":
-    - reason: >-
-        Newer IStakingRouter interface (test-only, stale at the pinned commit);
-        no effect on bytecode.
-      line_ranges:
-      - file: src/interfaces/IStakingRouter.sol
-        github: { start: 118, count: 0 }
-        explorer: { start: 118, count: 10 }
-      - file: src/interfaces/IStakingRouter.sol
-        github: { start: 165, count: 6 }
-        explorer: { start: 175, count: 1 }
-      - file: src/interfaces/IStakingRouter.sol
-        github: { start: 196, count: 0 }
-        explorer: { start: 201, count: 3 }
   bytecode:
     "0x37ada408ae3c3992953688e2ccb9ee7a3dfda902":
     - reason: Library self-address (delegatecall guard)

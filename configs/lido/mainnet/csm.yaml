@@ -11,7 +11,7 @@ contracts:
   "0x610b517d380f287c239c93f8ef6ffbd567aa4ba5": Ejector
   "0xb8cd8f059ad7a5db8cafde34aab007317f7156c8": PermissionlessGate
   "0x711985e069f4d702e0457c0dacade3d3894ce4e3": OneShotCurveSetup
-  "0xfce7ab839e55de77730716d05b3553e45ab3a5ba": Verifier
+  "0x8f54faeec3801c20dc04ab8380e9dfd01f68c96f": Verifier
   # External libraries
   "0x37ada408ae3c3992953688e2ccb9ee7a3dfda902": AssetRecovererLib # library
   "0xc4511d09639e5e174506083443da230d39196323": BondCurvesLib # library
@@ -30,7 +30,7 @@ explorer_token_env_var: ETHERSCAN_EXPLORER_TOKEN
 
 github_repo:
   url: https://github.com/lidofinance/staking-modules
-  commit: 4d3de6658499e1c1774951780a97d7ae25ca18b8
+  commit: 483a7803be04849d22363cf2a60c5da36e971f8e
   relative_root: ""
 
 dependencies:
@@ -46,6 +46,22 @@ dependencies:
 fail_on_bytecode_comparison_error: true
 
 allowed_diffs:
+  source:
+    "0x610b517d380f287c239c93f8ef6ffbd567aa4ba5":
+      - reason: >-
+          Newer IStakingRouter interface at the pinned commit (StakingModuleConfig
+          struct, getMaxTopUpPerBlockGwei); the Ejector only calls the unchanged
+          getStakingModule, no effect on bytecode.
+        line_ranges:
+          - file: src/interfaces/IStakingRouter.sol
+            github: { start: 118, count: 10 }
+            explorer: { start: 118, count: 0 }
+          - file: src/interfaces/IStakingRouter.sol
+            github: { start: 175, count: 1 }
+            explorer: { start: 165, count: 6 }
+          - file: src/interfaces/IStakingRouter.sol
+            github: { start: 201, count: 3 }
+            explorer: { start: 196, count: 0 }
   bytecode:
     "0x37ada408ae3c3992953688e2ccb9ee7a3dfda902":
       - reason: Library self-address (delegatecall guard)
