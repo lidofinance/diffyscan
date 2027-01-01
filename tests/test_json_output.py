@@ -1,6 +1,7 @@
 """Tests for the --json machine-readable output mode."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -447,3 +448,101 @@ def test_setup_failure_keeps_loaded_config(
     assert missing in report["error"]
     assert report["configs"] == expected
     assert len(report["contracts"]) == len(expected) - 1
+
+
+def _source_reports(tmp_path, monkeypatch, capsys, sources, revisions):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(runner, "load_dotenv", lambda: None)
+    monkeypatch.setenv("GITHUB_API_TOKEN", "test-token")
+    monkeypatch.setenv("ETHERSCAN_EXPLORER_TOKEN", "test-token")
+    monkeypatch.setattr(
+        runner,
+        "get_contract_from_explorer",
+        lambda *args: {"name": "Test", "solcInput": {"sources": sources}},
+    )
+    monkeypatch.setattr(
+        runner,
+        "_fetch_github_source",
+        lambda path, config, *args: revisions[config["github_repo"]["commit"]][path],
+    )
+    for commit in revisions:
+        config = {
+            "contracts": {ADDR: "Test"},
+            "explorer_hostname": "api.etherscan.io",
+            "github_repo": {
+                "url": "https://github.com/example/repo",
+                "commit": commit,
+                "relative_root": "",
+            },
+        }
+        Path(f"{commit}.json").write_text(json.dumps(config))
+
+    monkeypatch.setattr(
+        runner.sys, "argv", ["diffyscan", ".", "--json", "--skip-binary-comparison"]
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        runner.main()
+
+    assert exc_info.value.code == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "failed"
+    return report["contracts"]
+
+
+def test_report_for_changed_source_survives_identical_namesake(
+    tmp_path, monkeypatch, capsys
+):
+    contracts = _source_reports(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        {
+            "v3/SafeCast.sol": {"content": "Deployed"},
+            "v4/SafeCast.sol": {"content": "Unchanged"},
+        },
+        {"abc": {"v3/SafeCast.sol": "Reviewed", "v4/SafeCast.sol": "Unchanged"}},
+    )
+
+    (diff,) = contracts[0]["source"]["diffs"]
+    assert diff["path"] == "v3/SafeCast.sol"
+    html = Path(diff["report"]).read_text()
+    assert "Reviewed" in html
+    assert "Deployed" in html
+    assert "Unchanged" not in html
+
+
+def test_report_preserves_long_source_path(tmp_path, monkeypatch, capsys):
+    path = "src/" + "a" * 246 + ".sol"
+    contracts = _source_reports(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        {path: {"content": "Deployed"}},
+        {"abc": {path: "Reviewed"}},
+    )
+
+    (diff,) = contracts[0]["source"]["diffs"]
+    assert diff["path"] == path
+    html = Path(diff["report"]).read_text()
+    assert "Reviewed" in html
+    assert "Deployed" in html
+
+
+def test_report_for_repeated_address_keeps_each_revision(tmp_path, monkeypatch, capsys):
+    contracts = _source_reports(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        {"Errors.sol": {"content": "Deployed"}},
+        {"abc": {"Errors.sol": "First"}, "def": {"Errors.sol": "Second"}},
+    )
+
+    reports = {}
+    for contract in contracts:
+        assert contract["address"] == ADDR
+        (diff,) = contract["source"]["diffs"]
+        reports[Path(contract["config"]).stem] = Path(diff["report"]).read_text()
+    assert "First" in reports["abc"]
+    assert "Second" not in reports["abc"]
+    assert "Second" in reports["def"]
+    assert "First" not in reports["def"]

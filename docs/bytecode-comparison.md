@@ -184,6 +184,8 @@ repository records an explicit justification.
 
 ## Reports
 
-Source comparison writes HTML diffs under
-`digest/<timestamp>/diffs/<contract-address>/`. Logs are stored at
+Each source comparison writes HTML files to its own directory under
+`digest/<timestamp>/diffs/<contract-address>/`. A file number distinguishes
+sources with the same basename. Use the path in the CLI table or the `report`
+path in `source.diffs[]` from `--json` to open a diff. Logs are stored at
 `digest/<timestamp>/logs.txt`.
