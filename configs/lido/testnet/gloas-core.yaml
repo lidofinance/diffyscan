@@ -1,0 +1,30 @@
+contracts:
+  "0x9e8F37faDf77191b77EFc3358e694DAF455EBC4C": "ValidatorExitDelayVerifier"
+  "0x5e0177993d9C11bA62771711e676289d0E9c9E82": "ConsolidationGateway"
+  "0x3b5B1FdD4CC03988A31CCD7c3030D305Bd929466": "PredepositGuarantee"
+  "0xABa0cd4f6C83B7EE40D8e4Fd1C078C7292cF42bD": "TopUpGateway"
+  "0xb88fA57065c6e5896C5D75c90E0E937d7e4B9D44": "ConsolidationBus"
+  "0x21D8A358B400D4b3C92522FE61c576D4905a5146": "WithdrawalVault"
+  "0x021C0627951A5274ec1DaC3452021dF7DA6671d8": "LidoLocator"
+
+network: hoodi
+explorer_hostname: api.etherscan.io
+explorer_token_env_var: ETHERSCAN_EXPLORER_TOKEN
+explorer_chain_id: 560048
+
+github_repo:
+  url: https://github.com/lidofinance/core
+  commit: 5cb4d64d8029b977feac6cda70eb05323c980b8f
+  relative_root: ""
+
+dependencies:
+  "@openzeppelin/contracts-v4.4":
+    url: https://github.com/OpenZeppelin/openzeppelin-contracts
+    commit: 6bd6b76d1156e20e45d1016f355d154141c7e5b9 # v4.4.1
+    relative_root: contracts
+  "@openzeppelin/contracts-v5.2":
+    url: https://github.com/OpenZeppelin/openzeppelin-contracts
+    commit: acd4ff74de833399287ed6b31b4debf6b2b35527 # v5.2.0
+    relative_root: contracts
+
+fail_on_bytecode_comparison_error: true
