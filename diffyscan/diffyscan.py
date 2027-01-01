@@ -82,6 +82,7 @@ def _build_github_solc_input(
 ):
     solc_input = contract_source_code["solcInput"]
     sources = get_solc_sources(solc_input)
+    flat = not is_standard_json_contract(sources, contract_source_code.get("name"))
     updated_sources = {}
     missing = []
 
@@ -94,8 +95,11 @@ def _build_github_solc_input(
     for path_to_file in paths:
         if path_to_file in updated_sources:
             continue
+        github_path = (
+            f"{path_to_file}.sol" if flat and path_to_file in sources else path_to_file
+        )
         github_file = _fetch_github_source(
-            path_to_file,
+            github_path,
             config,
             github_api_token,
             recursive_parsing,
@@ -338,7 +342,7 @@ def run_source_diff(
     skip_user_input=False,
 ):
     source_files = get_solc_sources(contract_code["solcInput"])
-    standard_json_format = is_standard_json_contract(source_files)
+    flat = not is_standard_json_contract(source_files, contract_code["name"])
 
     explorer_hostname = config.get("explorer_hostname")
     explorer_chain_id = get_explorer_chain_id(config)
@@ -377,7 +381,7 @@ def run_source_diff(
     for file_number, (path_to_file, source_code) in enumerate(
         source_files.items(), start=1
     ):
-        source_path = path_to_file if standard_json_format else f"{path_to_file}.sol"
+        source_path = f"{path_to_file}.sol" if flat else path_to_file
         filename = source_path.split("/")[-1]
         origin = source_path.split("/")[0]
 
@@ -1180,12 +1184,11 @@ def main() -> None:
     sys.exit(exit_code)
 
 
-def is_standard_json_contract(source_files: dict) -> bool:
-    keys = list(source_files)
-    if len(keys) != 1:
+def is_standard_json_contract(source_files: dict, name: str | None = None) -> bool:
+    if len(source_files) != 1:
         return True
-    first_key = keys[0]
-    return ".sol" in first_key or "/" in first_key
+    key = next(iter(source_files))
+    return "." in key or "/" in key or (name is not None and key != name)
 
 
 def _log_allowed_diff(diff_kind: str, contract_label: str, evaluation: dict) -> None:
